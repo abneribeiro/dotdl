@@ -53,7 +53,7 @@ RUN set -eux; \
     /usr/local/bin/yt-dlp --version
 
 # Deno, the JavaScript runtime yt-dlp uses by default for YouTube.
-FROM denoland/deno:bin-2.9.8 AS deno
+FROM denoland/deno:bin-2.9.9 AS deno
 
 # Static ffmpeg and ffprobe (with libx264): two binaries instead of the
 # hundreds of libraries Debian's ffmpeg package brings, most of the old image.
