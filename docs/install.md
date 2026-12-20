@@ -48,6 +48,9 @@ git clone https://github.com/abneribeiro/dotdl && cd dotdl
 make docker-build && make install-docker
 ```
 
+if the engine is stopped (orbstack, colima or docker desktop closed), `dotdl`
+starts it and waits up to `DOTDL_DOCKER_WAIT` seconds (default 60).
+
 for an open-source engine on macos, use colima instead
 (`brew install colima docker docker-buildx && colima start`); it only shares
 your home, so save downloads inside it (e.g. `-o ~/Videos`).

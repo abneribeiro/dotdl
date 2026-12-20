@@ -9,7 +9,11 @@
 # The container runs as your user with your home mounted at the same path:
 # ~, absolute paths and ~/.config/dotdl work as with the native install.
 #
-# Variables: DOTDL_IMAGE (default dotdl:latest) and dotdl's DOTDL_*.
+# When the Docker daemon is down, the engine of the current context
+# (OrbStack, Colima or Docker Desktop) is started and waited for.
+#
+# Variables: DOTDL_IMAGE (default dotdl:latest), DOTDL_DOCKER_WAIT (seconds
+# to wait for the engine to start, default 60) and dotdl's DOTDL_*.
 set -euo pipefail
 
 image=${DOTDL_IMAGE:-dotdl:latest}
@@ -146,5 +150,88 @@ for arg in "$@"; do
 	esac
 	prev=$arg
 done
+
+# docker_up reports whether the Docker daemon answers.
+docker_up() { docker version >/dev/null 2>&1; }
+
+# ensure_docker makes sure the daemon is reachable, starting the engine of
+# the current context when it is down (OrbStack, Colima and Docker Desktop
+# stop with their app, and their socket goes with them), then waits for it.
+ensure_docker() {
+	if ! command -v docker >/dev/null 2>&1; then
+		echo "dotdl: docker was not found on PATH (install a Docker engine, see docs/install.md)." >&2
+		exit 1
+	fi
+	if docker_up; then
+		return
+	fi
+
+	local context engine="" profile limit=${DOTDL_DOCKER_WAIT:-60} waited=0
+	case "$limit" in "" | *[!0-9]*) limit=60 ;; esac
+	context=$(docker context show 2>/dev/null || true)
+
+	# A DOCKER_HOST set by hand points somewhere this script cannot start.
+	if [ -z "${DOCKER_HOST:-}" ]; then
+		case "$context" in
+		orbstack*)
+			if command -v orbctl >/dev/null 2>&1; then engine=OrbStack; fi
+			;;
+		colima*)
+			if command -v colima >/dev/null 2>&1; then engine=Colima; fi
+			;;
+		*)
+			if [ "$(uname -s)" = Darwin ]; then
+				if [ -d /Applications/Docker.app ]; then
+					engine="Docker Desktop"
+				elif command -v orbctl >/dev/null 2>&1; then
+					engine=OrbStack
+				fi
+			fi
+			;;
+		esac
+	fi
+
+	if [ -z "$engine" ]; then
+		echo "dotdl: the Docker daemon is not running (context: ${context:-unknown})." \
+			"Start it and try again (on Linux: sudo systemctl start docker)." >&2
+		exit 1
+	fi
+
+	echo "dotdl: Docker is not running, starting ${engine}..." >&2
+	case "$engine" in
+	OrbStack) orbctl start </dev/null >&2 || true ;;
+	Colima)
+		profile=${context#colima}
+		profile=${profile#-}
+		colima start ${profile:+"$profile"} </dev/null >&2 || true
+		;;
+	"Docker Desktop") open -ga Docker || true ;;
+	esac
+
+	until docker_up; do
+		if [ "$waited" -ge "$limit" ]; then
+			echo "dotdl: $engine did not come up within ${limit}s (context: ${context:-unknown})." \
+				"Start it by hand, or raise DOTDL_DOCKER_WAIT." >&2
+			exit 1
+		fi
+		sleep 1
+		waited=$((waited + 1))
+	done
+}
+
+ensure_docker
+
+# A local image (no registry in its name) cannot be pulled: say how to build
+# it instead of letting docker fail with "pull access denied".
+case "$image" in
+*/*) ;;
+*)
+	if ! docker image inspect "$image" >/dev/null 2>&1; then
+		echo "dotdl: the $image image does not exist; build it with" \
+			"\`make docker-build\` in the dotdl repository." >&2
+		exit 1
+	fi
+	;;
+esac
 
 exec docker "${docker_args[@]}" "$image" "$@"

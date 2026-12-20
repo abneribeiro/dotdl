@@ -238,6 +238,10 @@ view), and same-path mounts for absolute paths outside the home: `-o`/
 on WSL. It must run on bash 3.2, which is what macOS ships. On macOS the
 engine runs in a VM; with the `colima` context, which shares only the home,
 the wrapper warns when it mounts a path outside it (OrbStack shares more).
+When the daemon is down, `ensure_docker` starts the engine of the current
+context (`orbctl start`, `colima start`, `open -ga Docker`) and waits up to
+`DOTDL_DOCKER_WAIT` seconds (default 60); a missing local image gets a
+`make docker-build` hint instead of docker's pull error.
 The image sets
 `DOTDL_DOCKER=1` so `jobs.PrepareOutputDir` can explain an unreachable
 folder.
