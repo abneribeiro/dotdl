@@ -68,7 +68,7 @@ make run ARGS="video <url>"   # run from source
 -   [usage](docs/usage.md): commands, flags and examples
 -   [settings](docs/settings.md): `dotdl config` and environment variables
 -   [troubleshooting](docs/troubleshooting.md): bot checks, broken sites, `PATH`
--   [AGENTS.md](AGENTS.md): architecture, invariants and code conventions
+-   [docs/architecture.md](docs/architecture.md): architecture, invariants and code conventions
 
 ## **license**
 

@@ -1,4 +1,4 @@
-# AGENTS.md — dotdl
+# Architecture — dotdl
 
 ## Project Overview
 
